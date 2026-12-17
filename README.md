@@ -3,7 +3,8 @@
 A free, self-updating dashboard: US recession risk, the AI trade and UK recession risk, with an overall status for each.
 
 - **Hosting:** GitHub Pages (free, public repository).
-- **Data:** 12 gauges, chosen by backtesting against past recessions. 6 refresh daily: 5 from FRED and 1 from the ONS (UK vacancies). The rest are edited by hand, because their sources are paid surveys, news reports, or official sites without a simple data feed. Each card is tagged Auto or Manual.
+- **Data:** 12 gauges, chosen by backtesting against past recessions. 7 refresh daily: 5 from FRED, UK vacancies from the ONS and UK mortgage approvals from the Bank of England. The other 5 are edited by hand, because their sources are paid surveys, news reports, or spreadsheets without a simple data feed. Each card is tagged Auto or Manual.
+- **Each gauge shows** its status, a one-year chart with the watch and warning zones shaded, and an arrow for the change on last month. Automatic gauges use a 3-month average, which in testing roughly halved how often a status flipped without delaying warnings.
 
 ## Set it up (about 20 minutes)
 
@@ -21,6 +22,8 @@ From then on it refreshes every day at 13:17 UTC, and redeploys whenever you com
 
 Open `data/gauges.json` on GitHub, click the pencil icon, change the `value` and `as_of` of a gauge, and commit. The site redeploys in about a minute.
 
+To keep its trend arrow working, move the old reading into `prev` first, for example `"prev": {"value": 53.4, "as_of": "Nov 2026"}`. To give a manual gauge a chart, add monthly readings as `"history": [{"month": "2026-01", "value": 53.9}, ...]`.
+
 The watch and warning levels live in the same file, so you can tune them there too.
 
 ## Use your own domain (optional)
@@ -35,5 +38,5 @@ Open a terminal in this folder and run `python -m http.server`, then visit http:
 
 - Your API key stays in GitHub's encrypted secrets. It is never in the page or the repository.
 - If one series fails on a given day, that gauge keeps its previous value. The Actions log names any series that failed.
-- UK payrolls, mortgage approvals and PMI are manual for now. Payrolls and mortgage approvals have free official data (ONS and Bank of England) and could be automated later.
+- UK payrolls and PMI are manual. Payrolls are published only as ONS spreadsheets, and the PMI's history is paid.
 - The thresholds are rules of thumb, not official lines. This is a monitoring tool, not investment advice.

@@ -6,8 +6,8 @@
 <title>Market watch</title>
 <link rel="icon" href="data:,">
 <style>
-:root{--bg:#fafaf8;--panel:#fff;--fg:#1d1d1b;--muted:#6b6b66;--line:#e4e3de;--ok:#2f7d4f;--warn:#a86a00;--bad:#b3261e;--accent:#3b6fb6;--r:10px}
-@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--panel:#232321;--fg:#ececea;--muted:#a3a39c;--line:#3a3a37;--ok:#5bbf83;--warn:#e0a33a;--bad:#ef6b62;--accent:#7aa5e6}}
+:root{--bg:#fafaf8;--panel:#fff;--fg:#1d1d1b;--muted:#6b6b66;--line:#e4e3de;--ok:#2f7d4f;--warn:#a86a00;--bad:#b3261e;--accent:#3b6fb6;--raw:#9a9a93;--zwatch:rgba(168,106,0,.10);--zwarn:rgba(179,38,30,.10);--r:10px}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--panel:#232321;--fg:#ececea;--muted:#a3a39c;--line:#3a3a37;--ok:#5bbf83;--warn:#e0a33a;--bad:#ef6b62;--accent:#7aa5e6;--raw:#77776f;--zwatch:rgba(224,163,58,.13);--zwarn:rgba(239,107,98,.13)}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
@@ -20,17 +20,25 @@ h3{font-size:15px;font-weight:600;margin:0}
 .tabs button,.go{font:inherit;font-size:14px;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 14px;cursor:pointer}
 .tabs button[aria-selected=true]{color:var(--fg);background:var(--panel);border-color:var(--muted);font-weight:600}
 .go{font-size:13px;color:var(--fg);align-self:flex-start}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:10px}
-.wide{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .chip{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid currentColor}
 .chip.big{font-size:16px;padding:4px 16px}
 .OK{color:var(--ok)}.Watch{color:var(--warn)}.Warning{color:var(--bad)}
+.valrow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .num{font:400 30px/1.1 Georgia,"Times New Roman",serif;font-variant-numeric:tabular-nums}
+.trend{font-size:13px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.trend.better{color:var(--ok)}.trend.worse{color:var(--bad)}.trend.steady{color:var(--muted)}
 .row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-top:1px solid var(--line);padding-top:8px}
 .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:6px}
-svg.spark{width:100%;height:56px;display:block}
+.chart{position:relative;min-height:140px}
+.chart svg{display:block;width:100%;height:140px;overflow:visible}
+.chart text{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:14px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:5px}
+.legend .lraw::before{border-top:1.5px dashed var(--raw)}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12);border-radius:6px;padding:4px 8px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .err{color:var(--bad)}
 details{margin-top:32px;color:var(--muted);font-size:13px}
 @media print{.tabs,.go{display:none}section[hidden]{display:block!important}section+section{break-before:page}}
@@ -44,13 +52,17 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
   <div id="sections"></div>
   <details>
     <summary>How the status is set, and why these gauges</summary>
-    <p>Each gauge is compared with two levels: past the watch level it shows Watch, past the warning level it shows Warning, otherwise OK. A group takes the status of its worst gauge. The overall status follows the rule on each Overview card. The levels are rules of thumb from past cycles, not official lines. Gauges marked Auto refresh daily from FRED or the ONS; gauges marked Manual are edited by hand in data/gauges.json.</p>
+    <p>Each gauge is compared with two levels: past the watch level it shows Watch, past the warning level it shows Warning, otherwise OK. A group takes the status of its worst gauge. The overall status follows the rule on each Overview card. The levels are rules of thumb from past cycles, not official lines.</p>
+    <p>Automatic gauges refresh daily from FRED, the ONS and the Bank of England. Their status uses the average of the last 3 months of readings, which in testing roughly halved how often a status flipped without delaying warnings; the latest single reading is shown beside it. Manual gauges are single readings, edited by hand in data/gauges.json.</p>
+    <p>The arrow compares this month with last month: for automatic gauges, this month's 3-month average against last month's; for manual gauges, the latest reading against the previous one. It is red when the gauge is moving toward its warning level and green when moving away. Moves smaller than a tenth of the gap between the watch and warning levels count as steady.</p>
     <p>The gauges were chosen by testing candidates against every US recession since 1970 and every UK recession since 1980. The 10-year minus 3-month yield curve warned 9–17 months ahead of each of the last four US recessions, with one false alarm (2022). Jobless claims are measured as a rise from their 12-month low, because a fixed level would have missed every recession since 1970. The labor gauges mostly confirm a recession after it starts. History offers only a handful of recessions, so treat this as a sensible set, not a proven model.</p>
   </details>
 </main>
 <script>
 (function () {
   const RANK = {OK: 0, Watch: 1, Warning: 2};
+  const NS = 'http://www.w3.org/2000/svg';
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   function el(tag, attrs, children) {
     const n = document.createElement(tag);
@@ -62,6 +74,11 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     for (const c of children || []) if (c) n.appendChild(c);
     return n;
   }
+  function svgEl(tag, attrs) {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+    return n;
+  }
 
   function fmt(v, unit) {
     v = Number(v);
@@ -70,7 +87,7 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     switch (unit) {
       case 'pct': return v.toFixed(2) + '%';
       case 'pct1': return v.toFixed(1) + '%';
-      case 'spct': return (v === 0 ? '0' : sign(v) + (+v.toFixed(1)).toString()) + '%';
+      case 'spct': return (Math.abs(v) < 0.05 ? '0' : sign(v) + v.toFixed(1)) + '%';
       case 'cents': return Math.round(v) + '¢';
       case 'bp': return sign(v) + Math.round(v) + ' bp';
       case 'count': return Math.round(v).toLocaleString('en-US');
@@ -80,11 +97,36 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
       default: return v.toFixed(2);
     }
   }
+  // Size of a change, in the gauge's own terms (percentage points for percentages).
+  function fmtDelta(d, unit) {
+    d = Math.abs(d);
+    if (unit === 'pct') return d.toFixed(2) + ' pts';
+    if (unit === 'pct1' || unit === 'spct') return d.toFixed(1) + ' pts';
+    if (unit === 'bp') return Math.round(d) + ' bp';
+    if (unit === 'k') return Math.round(d).toLocaleString('en-US') + 'k';
+    if (unit === 'int' || unit === 'count' || unit === 'cents') return Math.round(d).toLocaleString('en-US');
+    if (unit === 'index') return d.toFixed(1);
+    return d.toFixed(2);
+  }
+  // Round axis ticks (1, 2 or 5 times a power of ten) and their labels.
+  function niceTicks(lo, hi, n) {
+    const raw = (hi - lo) / n;
+    let step = Math.pow(10, Math.floor(Math.log10(raw)));
+    const err = raw / step;
+    step *= err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1;
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
+    return {ticks: out, dec: Math.max(0, -Math.floor(Math.log10(step)))};
+  }
+  function tick(v, unit, dec) {
+    const s = (Math.abs(v) < 1e-9 ? 0 : v).toFixed(dec);
+    if (unit === 'pct' || unit === 'pct1' || unit === 'spct') return s + '%';
+    if (unit === 'k') return s + 'k';
+    return s;
+  }
 
   function fmtDate(s) {
-    if (/^\d{4}-\d{2}$/.test(s)) {
-      return new Date(s + '-01T00:00:00Z').toLocaleDateString('en-US', {month: 'short', year: 'numeric', timeZone: 'UTC'});
-    }
+    if (/^\d{4}-\d{2}$/.test(s)) return MONTHS[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
     const d = new Date(s + 'T00:00:00Z');
     return d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
@@ -102,48 +144,123 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     return side.groups.some((gr) => groupStatus[gr.id] !== 'OK') ? 'Watch' : 'OK';
   }
 
-  function spark(history, unit) {
-    if (!history || history.length < 2) return null;
-    const vals = history.map((h) => Number(h.value));
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (lo === hi) { lo -= 1; hi += 1; }
-    const pts = vals.map((v, i) => [i / (vals.length - 1) * 100, 28 - (v - lo) / (hi - lo) * 24]);
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 100 32');
-    svg.setAttribute('preserveAspectRatio', 'none');
-    svg.setAttribute('class', 'spark');
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Last ' + vals.length + ' months, from ' + fmt(vals[0], unit) + ' to ' + fmt(vals[vals.length - 1], unit));
-    const line = document.createElementNS(ns, 'polyline');
-    line.setAttribute('points', pts.map((p) => p.join(',')).join(' '));
-    line.setAttribute('fill', 'none');
-    line.setAttribute('stroke', 'var(--accent)');
-    line.setAttribute('stroke-width', '1.5');
-    line.setAttribute('vector-effect', 'non-scaling-stroke');
-    svg.appendChild(line);
-    const t = document.createElementNS(ns, 'title');
-    t.textContent = history.map((h) => h.month + ': ' + fmt(h.value, unit)).join('\n');
-    svg.appendChild(t);
-    return svg;
+  function trendOf(g) {
+    if (g.prev == null || !isFinite(Number(g.prev))) return null;
+    const delta = g.value - Number(g.prev);
+    const band = g.steady != null ? g.steady : 0.1 * Math.abs(g.warn - g.watch);
+    const dir = Math.abs(delta) < band ? 'steady' : delta > 0 ? 'up' : 'down';
+    const toward = (dir === 'up' && g.worse === 'higher') || (dir === 'down' && g.worse === 'lower');
+    return {dir, delta, cls: dir === 'steady' ? 'steady' : toward ? 'worse' : 'better'};
   }
 
+  function trendBadge(g) {
+    const t = trendOf(g);
+    if (!t) return null;
+    const arrow = {up: '↑', down: '↓', steady: '→'}[t.dir];
+    const word = {up: 'Up', down: 'Down', steady: 'Steady'}[t.dir];
+    const since = g.prevLabel ? ' vs ' + g.prevLabel : '';
+    const text = t.dir === 'steady' ? arrow + ' Steady' + since : arrow + ' ' + word + ' ' + fmtDelta(t.delta, g.unit) + since;
+    const meaning = t.cls === 'worse' ? 'moving toward its warning level' : t.cls === 'better' ? 'moving away from its warning level' : 'little changed';
+    return el('span', {cls: 'trend ' + t.cls, text, title: meaning, 'aria-label': text + ', ' + meaning});
+  }
+
+  // One-year chart: shaded watch and warning zones, the 3-month average and the single readings.
+  function drawChart(box, g) {
+    box.replaceChildren();
+    const hist = (g.history || []).filter((h) => isFinite(Number(h.value)));
+    if (hist.length < 2) return;
+    const hasRaw = hist.some((h) => h.raw != null && Number(h.raw) !== Number(h.value));
+    const W = Math.max(box.clientWidth, 200), H = 140;
+    const vals = hist.flatMap((h) => [Number(h.value)].concat(h.raw != null ? [Number(h.raw)] : []));
+    let lo = Math.min(...vals, g.watch, g.warn), hi = Math.max(...vals, g.watch, g.warn);
+    const pad = (hi - lo || 1) * 0.12;
+    lo -= pad; hi += pad;
+    const nt = niceTicks(lo, hi, 4);
+    const ticks = nt.ticks;
+    const labelW = Math.max(...ticks.map((t) => tick(t, g.unit, nt.dec).length)) * 6.5 + 6;
+    const m = {t: 6, r: 8, b: 20, l: labelW};
+    const x = (i) => m.l + (i / (hist.length - 1)) * (W - m.l - m.r);
+    const y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+    const svg = svgEl('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img',
+      'aria-label': `${g.name}, last ${hist.length} months: from ${fmt(hist[0].value, g.unit)} to ${fmt(hist[hist.length - 1].value, g.unit)}. Watch level ${fmt(g.watch, g.unit)}, warning level ${fmt(g.warn, g.unit)}.`});
+    const band = (a, b, fill) => {
+      const top = y(Math.min(Math.max(a, b), hi)), bot = y(Math.max(Math.min(a, b), lo));
+      if (bot > top) svg.appendChild(svgEl('rect', {x: m.l, y: top, width: W - m.l - m.r, height: bot - top, fill}));
+    };
+    if (g.worse === 'higher') { band(g.watch, g.warn, 'var(--zwatch)'); band(g.warn, hi, 'var(--zwarn)'); }
+    else { band(g.warn, g.watch, 'var(--zwatch)'); band(lo, g.warn, 'var(--zwarn)'); }
+    for (const t of ticks) {
+      svg.appendChild(svgEl('line', {x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: 'var(--line)', 'stroke-width': 1}));
+      const lab = svgEl('text', {x: m.l - 6, y: y(t) + 4, 'text-anchor': 'end'});
+      lab.textContent = tick(t, g.unit, nt.dec);
+      svg.appendChild(lab);
+    }
+    const every = W < 380 ? 3 : 2;
+    hist.forEach((h, i) => {
+      if ((hist.length - 1 - i) % every) return;
+      const lab = svgEl('text', {x: x(i), y: H - 4, 'text-anchor': i === 0 ? 'start' : i === hist.length - 1 ? 'end' : 'middle'});
+      lab.textContent = MONTHS[+h.month.slice(5, 7) - 1];
+      svg.appendChild(lab);
+    });
+    const path = (key) => hist.map((h, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(Number(h[key])).toFixed(1)).join(' ');
+    if (hasRaw) svg.appendChild(svgEl('path', {d: path('raw'), fill: 'none', stroke: 'var(--raw)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3'}));
+    svg.appendChild(svgEl('path', {d: path('value'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2}));
+    const last = hist.length - 1;
+    svg.appendChild(svgEl('circle', {cx: x(last), cy: y(Number(hist[last].value)), r: 3, fill: 'var(--accent)'}));
+    const guide = svgEl('line', {y1: m.t, y2: H - m.b, stroke: 'var(--muted)', 'stroke-width': 1, visibility: 'hidden'});
+    const dot = svgEl('circle', {r: 4, fill: 'var(--accent)', visibility: 'hidden'});
+    svg.appendChild(guide); svg.appendChild(dot);
+    const tip = el('div', {cls: 'tip', hidden: ''});
+    svg.addEventListener('pointermove', (ev) => {
+      const r = svg.getBoundingClientRect();
+      const px = (ev.clientX - r.left) * (W / r.width);
+      const i = Math.max(0, Math.min(last, Math.round((px - m.l) / ((W - m.l - m.r) / last))));
+      const h = hist[i];
+      guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i)); guide.setAttribute('visibility', 'visible');
+      dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(Number(h.value))); dot.setAttribute('visibility', 'visible');
+      tip.textContent = fmtDate(h.month) + ': ' + (hasRaw ? '3-month avg ' + fmt(h.value, g.unit) + ' · reading ' + fmt(h.raw, g.unit) : fmt(h.value, g.unit));
+      tip.hidden = false;
+      const tw = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(box.clientWidth - tw, x(i) * (r.width / W) - tw / 2)) + 'px';
+    });
+    svg.addEventListener('pointerleave', () => {
+      tip.hidden = true; guide.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden');
+    });
+    box.appendChild(svg);
+    box.appendChild(tip);
+    if (hasRaw) box.appendChild(el('div', {cls: 'legend'}, [el('span', {text: '3-month average'}), el('span', {cls: 'lraw', text: 'Monthly reading'})]));
+  }
+
+  const charts = [];
   function gaugeCard(g) {
     const dir = g.worse === 'lower' ? 'below' : 'above';
+    const chartBox = el('div', {cls: 'chart'});
+    const hasHist = g.history && g.history.length >= 2;
+    if (hasHist) charts.push([chartBox, g]);
+    const reading = g.auto
+      ? el('p', {cls: 'muted', text: '3-month average · latest reading ' + fmt(g.raw, g.unit) + ' (' + fmtDate(g.as_of) + ')'})
+      : null;
     return el('div', {cls: 'card', id: 'card-' + g.id}, [
       el('div', {cls: 'head'}, [el('h3', {text: g.name}), el('span', {cls: 'chip ' + g.status, text: g.status})]),
-      el('div', {cls: 'num', text: fmt(g.value, g.unit)}),
+      el('div', {cls: 'valrow'}, [el('div', {cls: 'num', text: fmt(g.value, g.unit)}), trendBadge(g)]),
+      reading,
       el('p', {cls: 'muted', text: g.what + ' Watch ' + dir + ' ' + fmt(g.watch, g.unit) + ', warning ' + dir + ' ' + fmt(g.warn, g.unit) + '.'}),
-      spark(g.history, g.unit),
+      hasHist ? chartBox : el('p', {cls: 'muted', text: 'No monthly history yet for this manual gauge.'}),
       el('p', {cls: 'muted'}, [document.createTextNode('As of ' + fmtDate(g.as_of)), el('span', {cls: 'tag', text: g.auto ? 'Auto' : 'Manual'})])
     ]);
   }
 
-  function render(cfg, fred) {
+  function render(cfg, data) {
     const gauges = cfg.gauges.map((g) => {
-      const auto = (g.fred || g.ons) && fred.series && fred.series[g.id];
-      const src = auto || g;
-      const out = Object.assign({}, g, {value: Number(src.value), as_of: src.as_of || '', history: auto ? auto.history : [], auto: !!auto});
+      const a = (g.fred || g.ons || g.boe) && data.series && data.series[g.id];
+      const out = Object.assign({}, g, {auto: !!a});
+      if (a) {
+        Object.assign(out, {value: Number(a.value), raw: a.raw, as_of: a.as_of, history: a.history || [],
+          prev: a.prev, prevLabel: a.prev_month ? fmtDate(a.prev_month) : null});
+      } else {
+        Object.assign(out, {value: Number(g.value), history: g.history || [],
+          prev: g.prev ? g.prev.value : null, prevLabel: g.prev ? g.prev.as_of : null});
+      }
       out.status = statusOf(out);
       return out;
     });
@@ -157,8 +274,8 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
       return Object.assign({}, side, {groupStatus, status: sideStatus(side, groupStatus)});
     });
 
-    document.getElementById('updated').textContent = fred.updated
-      ? 'Automatic data refreshed ' + new Date(fred.updated).toLocaleString('en-US', {dateStyle: 'medium', timeStyle: 'short'})
+    document.getElementById('updated').textContent = data.updated
+      ? 'Automatic data refreshed ' + new Date(data.updated).toLocaleString('en-US', {dateStyle: 'medium', timeStyle: 'short'})
       : 'Automatic data not refreshed yet.';
 
     const tabs = [{id: 'overview', label: 'Overview'}].concat(sides.map((s) => ({id: s.id, label: s.tab})));
@@ -166,17 +283,17 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     const wrap = document.getElementById('sections');
     nav.replaceChildren();
     wrap.replaceChildren();
+    charts.length = 0;
 
-    // Overview
     const take = el('p', {cls: 'take'});
     sides.forEach((s, i) => {
       take.appendChild(document.createTextNode((i ? ' ' : '') + s.title + ': '));
       take.appendChild(el('b', {cls: s.status, text: s.status}));
       take.appendChild(document.createTextNode('.'));
     });
-    const overview = el('section', {id: 'overview'}, [
+    wrap.appendChild(el('section', {id: 'overview'}, [
       el('h2', {text: 'Overview'}), take,
-      el('div', {cls: 'grid wide'}, sides.map((s) => el('div', {cls: 'card'}, [
+      el('div', {cls: 'grid'}, sides.map((s) => el('div', {cls: 'card'}, [
         el('div', {cls: 'head'}, [el('h3', {text: s.title}), el('span', {cls: 'chip big ' + s.status, text: s.status})]),
         ...s.groups.map((gr) => el('div', {cls: 'row'}, [
           el('div', {}, [el('h3', {text: gr.title}), el('p', {cls: 'muted', text: gr.blurb})]),
@@ -185,10 +302,8 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
         el('p', {cls: 'muted', text: s.rule}),
         el('button', {cls: 'go', type: 'button', 'data-tab': s.id, text: 'See the gauges'})
       ])))
-    ]);
-    wrap.appendChild(overview);
+    ]));
 
-    // One section per side
     for (const s of sides) {
       const mine = gauges.filter((g) => g.side === s.id);
       const warn = mine.filter((g) => g.status === 'Warning').length;
@@ -208,18 +323,26 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     for (const t of tabs) {
       nav.appendChild(el('button', {type: 'button', role: 'tab', 'data-tab': t.id, 'aria-selected': 'false', text: t.label}));
     }
+    const drawVisible = () => charts.forEach(([box, g]) => { if (box.offsetParent) drawChart(box, g); });
     const show = (id) => {
       if (!document.getElementById(id)) id = 'overview';
       wrap.querySelectorAll('section').forEach((s) => { s.hidden = s.id !== id; });
       nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
+      drawVisible();
     };
     document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
       history.replaceState(null, '', '#' + b.dataset.tab);
       show(b.dataset.tab);
       window.scrollTo({top: 0});
     }));
-    show(decodeURIComponent(location.hash.slice(1)) || 'overview');
     window.addEventListener('hashchange', () => show(decodeURIComponent(location.hash.slice(1)) || 'overview'));
+    let timer;
+    window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(drawVisible, 150); });
+    window.addEventListener('beforeprint', () => {
+      wrap.querySelectorAll('section').forEach((s) => { s.hidden = false; });
+      charts.forEach(([box, g]) => drawChart(box, g));
+    });
+    show(decodeURIComponent(location.hash.slice(1)) || 'overview');
   }
 
   async function get(path) {
@@ -229,7 +352,7 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
   }
 
   Promise.all([get('data/gauges.json'), get('data/auto.json').catch(() => ({series: {}}))])
-    .then(([cfg, fred]) => render(cfg, fred))
+    .then(([cfg, data]) => render(cfg, data))
     .catch((e) => {
       const u = document.getElementById('updated');
       u.className = 'muted err';

@@ -139,7 +139,11 @@
       "warn": 12,
       "worse": "higher",
       "value": 15.5,
-      "as_of": "Mid-Dec 2026"
+      "as_of": "Mid-Dec 2026",
+      "prev": {
+        "value": 15.78,
+        "as_of": "Oct 2026"
+      }
     },
     {
       "id": "soxtrend",
@@ -192,7 +196,11 @@
       "warn": 48,
       "worse": "lower",
       "value": 50.5,
-      "as_of": "Dec 2026, flash"
+      "as_of": "Dec 2026, flash",
+      "prev": {
+        "value": 53.4,
+        "as_of": "Nov 2026"
+      }
     },
     {
       "id": "ukmort",
@@ -205,7 +213,9 @@
       "warn": -25,
       "worse": "lower",
       "value": -16.0,
-      "as_of": "Oct 2026"
+      "as_of": "Oct 2026",
+      "boe": "LPMVTVX",
+      "transform": "yoy"
     },
     {
       "id": "ukpay",
@@ -218,7 +228,11 @@
       "warn": -0.5,
       "worse": "lower",
       "value": -0.2,
-      "as_of": "Oct 2026"
+      "as_of": "Oct 2026",
+      "prev": {
+        "value": -0.2,
+        "as_of": "Sep 2026"
+      }
     },
     {
       "id": "ukvac",
