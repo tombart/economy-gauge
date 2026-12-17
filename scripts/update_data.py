@@ -27,6 +27,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAUGES = os.path.join(ROOT, "data", "gauges.json")
 OUT = os.path.join(ROOT, "data", "auto.json")
+MANUAL = os.path.join(ROOT, "data", "manual_history.json")
 FRED_API = "https://api.stlouisfed.org/fred/series/observations"
 ONS_BASE = "https://www.ons.gov.uk/"
 BOE_API = "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp"
@@ -161,10 +162,40 @@ def summarize(raw, avg, is_monthly):
     }
 
 
+def record_manual(gauges):
+    """Store each manual gauge's current reading under its period in data/manual_history.json."""
+    data = {"series": {}}
+    if os.path.exists(MANUAL):
+        with open(MANUAL) as f:
+            data = json.load(f)
+    series = data.setdefault("series", {})
+    this_month = datetime.date.today().strftime("%Y-%m")
+    changed = []
+    for g in gauges:
+        if any(g.get(k) for k in ("fred", "ons", "boe")) or g.get("value") is None:
+            continue
+        month = g.get("period") or this_month
+        rows = series.setdefault(g["id"], [])
+        row = next((r for r in rows if r["month"] == month), None)
+        if row is None:
+            rows.append({"month": month, "value": g["value"]})
+            changed.append(g["id"])
+        elif row["value"] != g["value"]:
+            row["value"] = g["value"]
+            row.pop("note", None)
+            changed.append(g["id"])
+        rows.sort(key=lambda r: r["month"])
+    with open(MANUAL, "w") as f:
+        json.dump(data, f, indent=1)
+        f.write("\n")
+    print("Manual history: " + (", ".join(changed) + " recorded" if changed else "no new readings"))
+
+
 def main():
     key = os.environ.get("FRED_API_KEY", "").strip()
     with open(GAUGES) as f:
         gauges = json.load(f)["gauges"]
+    record_manual(gauges)
     old = {"series": {}}
     if os.path.exists(OUT):
         with open(OUT) as f:

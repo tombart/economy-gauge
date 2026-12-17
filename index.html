@@ -40,6 +40,13 @@ h3{font-size:15px;font-weight:600;margin:0}
 .legend .lraw::before{border-top:1.5px dashed var(--raw)}
 .tip{position:absolute;top:0;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12);border-radius:6px;padding:4px 8px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .err{color:var(--bad)}
+.temp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0 8px;border-bottom:1px solid var(--line)}
+.temp svg.dial{width:220px;max-width:100%;height:auto;display:block}
+.temp .tnum{font:400 34px/1 Georgia,"Times New Roman",serif;font-variant-numeric:tabular-nums}
+.temp .tword{font-size:14px;font-weight:600}
+.temp svg.tline{width:100%;height:44px;display:block;margin-top:6px}
+.temp .tcap{font-size:12px;color:var(--muted);text-align:center;margin:2px 0 0}
+.Cool{color:var(--accent)}.Mild{color:var(--ok)}.Warm{color:var(--warn)}.Hot{color:var(--bad)}
 details{margin-top:32px;color:var(--muted);font-size:13px}
 @media print{.tabs,.go{display:none}section[hidden]{display:block!important}section+section{break-before:page}}
 </style>
@@ -54,6 +61,8 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     <summary>How the status is set, and why these gauges</summary>
     <p>Each gauge is compared with two levels: past the watch level it shows Watch, past the warning level it shows Warning, otherwise OK. A group takes the status of its worst gauge. The overall status follows the rule on each Overview card. The levels are rules of thumb from past cycles, not official lines.</p>
     <p>Automatic gauges refresh daily from FRED, the ONS and the Bank of England. Their status uses the average of the last 3 months of readings, which in testing roughly halved how often a status flipped without delaying warnings; the latest single reading is shown beside it. Manual gauges are single readings, edited by hand in data/gauges.json.</p>
+    <p>The temperature on each Overview card shows how close that area's gauges are, on average, to their warning levels: 0 is calm, 60 means a typical gauge is at its watch level, 100 means at its warning level. Each gauge is scored on that scale, each group takes its highest score, and the temperature is the average of the three groups. Unlike the status, which follows the rule on the card, it moves gradually, so it shows whether pressure is building before a status changes. Bands: below 35 Cool, 35–60 Mild, 60–80 Warm, 80 and above Hot.</p>
+    <p>Manual gauges keep their history in data/manual_history.json: every daily run records each manual reading under its month, so their charts fill in over time.</p>
     <p>The arrow compares this month with last month: for automatic gauges, this month's 3-month average against last month's; for manual gauges, the latest reading against the previous one. It is red when the gauge is moving toward its warning level and green when moving away. Moves smaller than a tenth of the gap between the watch and warning levels count as steady.</p>
     <p>The gauges were chosen by testing candidates against every US recession since 1970 and every UK recession since 1980. The 10-year minus 3-month yield curve warned 9–17 months ahead of each of the last four US recessions, with one false alarm (2022). Jobless claims are measured as a rise from their 12-month low, because a fixed level would have missed every recession since 1970. The labor gauges mostly confirm a recession after it starts. History offers only a handful of recessions, so treat this as a sensible set, not a proven model.</p>
   </details>
@@ -179,7 +188,9 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     const ticks = nt.ticks;
     const labelW = Math.max(...ticks.map((t) => tick(t, g.unit, nt.dec).length)) * 6.5 + 6;
     const m = {t: 6, r: 8, b: 20, l: labelW};
-    const x = (i) => m.l + (i / (hist.length - 1)) * (W - m.l - m.r);
+    const mi = (s) => +s.slice(0, 4) * 12 + +s.slice(5, 7) - 1;
+    const span = Math.max(1, mi(hist[hist.length - 1].month) - mi(hist[0].month));
+    const x = (i) => m.l + ((mi(hist[i].month) - mi(hist[0].month)) / span) * (W - m.l - m.r);
     const y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
     const svg = svgEl('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img',
       'aria-label': `${g.name}, last ${hist.length} months: from ${fmt(hist[0].value, g.unit)} to ${fmt(hist[hist.length - 1].value, g.unit)}. Watch level ${fmt(g.watch, g.unit)}, warning level ${fmt(g.warn, g.unit)}.`});
@@ -196,17 +207,20 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
       svg.appendChild(lab);
     }
     const every = W < 380 ? 3 : 2;
+    const lastM = mi(hist[hist.length - 1].month);
     hist.forEach((h, i) => {
-      if ((hist.length - 1 - i) % every) return;
+      if ((lastM - mi(h.month)) % every) return;
       const lab = svgEl('text', {x: x(i), y: H - 4, 'text-anchor': i === 0 ? 'start' : i === hist.length - 1 ? 'end' : 'middle'});
       lab.textContent = MONTHS[+h.month.slice(5, 7) - 1];
       svg.appendChild(lab);
     });
-    const path = (key) => hist.map((h, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(Number(h[key])).toFixed(1)).join(' ');
+    // Break the line where a month is missing, so gaps don't look like readings.
+    const path = (key) => hist.map((h, i) => (i && mi(h.month) - mi(hist[i - 1].month) === 1 ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(Number(h[key])).toFixed(1)).join(' ');
     if (hasRaw) svg.appendChild(svgEl('path', {d: path('raw'), fill: 'none', stroke: 'var(--raw)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3'}));
     svg.appendChild(svgEl('path', {d: path('value'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2}));
     const last = hist.length - 1;
-    svg.appendChild(svgEl('circle', {cx: x(last), cy: y(Number(hist[last].value)), r: 3, fill: 'var(--accent)'}));
+    if (!hasRaw) hist.forEach((h, i) => svg.appendChild(svgEl('circle', {cx: x(i), cy: y(Number(h.value)), r: 2.5, fill: 'var(--accent)'})));
+    svg.appendChild(svgEl('circle', {cx: x(last), cy: y(Number(hist[last].value)), r: 3.5, fill: 'var(--accent)'}));
     const guide = svgEl('line', {y1: m.t, y2: H - m.b, stroke: 'var(--muted)', 'stroke-width': 1, visibility: 'hidden'});
     const dot = svgEl('circle', {r: 4, fill: 'var(--accent)', visibility: 'hidden'});
     svg.appendChild(guide); svg.appendChild(dot);
@@ -214,7 +228,8 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     svg.addEventListener('pointermove', (ev) => {
       const r = svg.getBoundingClientRect();
       const px = (ev.clientX - r.left) * (W / r.width);
-      const i = Math.max(0, Math.min(last, Math.round((px - m.l) / ((W - m.l - m.r) / last))));
+      let i = 0;
+      hist.forEach((_, j) => { if (Math.abs(x(j) - px) < Math.abs(x(i) - px)) i = j; });
       const h = hist[i];
       guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i)); guide.setAttribute('visibility', 'visible');
       dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(Number(h.value))); dot.setAttribute('visibility', 'visible');
@@ -231,6 +246,108 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     if (hasRaw) box.appendChild(el('div', {cls: 'legend'}, [el('span', {text: '3-month average'}), el('span', {cls: 'lraw', text: 'Monthly reading'})]));
   }
 
+  // ---- Economy temperature ----
+  // Each gauge scores 0 (calm) to 100 (at its warning level); its watch level scores 60.
+  function stress(g, v) {
+    const d = Math.abs(g.warn - g.watch);
+    const calm = g.worse === 'higher' ? g.watch - 1.5 * d : g.watch + 1.5 * d;
+    const s = g.worse === 'higher' ? (v - calm) / (g.warn - calm) : (calm - v) / (calm - g.warn);
+    return Math.max(0, Math.min(100, s * 100));
+  }
+  // Average over the three groups of each group's highest gauge score; null if any gauge has no value.
+  function temperature(side, gauges, valueOf) {
+    let total = 0;
+    for (const gr of side.groups) {
+      const scores = gauges.filter((g) => g.side === side.id && g.group === gr.id).map((g) => {
+        const v = valueOf(g);
+        return v == null || !isFinite(v) ? null : stress(g, v);
+      });
+      if (!scores.length || scores.some((x) => x == null)) return null;
+      total += Math.max(...scores);
+    }
+    return total / side.groups.length;
+  }
+  const tempWord = (t) => (t < 35 ? 'Cool' : t < 60 ? 'Mild' : t < 80 ? 'Warm' : 'Hot');
+  // Value a gauge had in a month: that month's reading, else the latest earlier one.
+  function valueAt(g, month) {
+    let v = null;
+    for (const h of g.history || []) if (h.month <= month) v = Number(h.value);
+    return v;
+  }
+  function tempHistory(side, gauges) {
+    const mine = gauges.filter((g) => g.side === side.id);
+    const months = [...new Set(mine.flatMap((g) => (g.history || []).map((h) => h.month)))].sort().slice(-12);
+    return months.map((m) => ({month: m, t: temperature(side, gauges, (g) => valueAt(g, m))}))
+      .filter((p) => p.t != null);
+  }
+
+  function dial(t) {
+    const W = 220, H = 136, cx = 110, cy = 112, r = 88;
+    const pt = (f, rad) => [cx + rad * Math.cos(Math.PI * (1 - f)), cy - rad * Math.sin(Math.PI * (1 - f))];
+    const svg = svgEl('svg', {class: 'dial', viewBox: `0 0 ${W} ${H}`, role: 'img',
+      'aria-label': 'Temperature ' + Math.round(t) + ' out of 100, ' + tempWord(t)});
+    const bands = [[0, 0.35, 'var(--accent)'], [0.35, 0.6, 'var(--ok)'], [0.6, 0.8, 'var(--warn)'], [0.8, 1, 'var(--bad)']];
+    for (const [a, b, c] of bands) {
+      const [x1, y1] = pt(a, r), [x2, y2] = pt(b, r);
+      svg.appendChild(svgEl('path', {d: `M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}`,
+        fill: 'none', stroke: c, 'stroke-width': 16, 'stroke-opacity': 0.35}));
+    }
+    // filled arc up to the current temperature
+    const [sx, sy] = pt(0, r), [ex, ey] = pt(t / 100, r);
+    if (t > 0.5) svg.appendChild(svgEl('path', {d: `M${sx.toFixed(1)},${sy.toFixed(1)} A${r},${r} 0 0 1 ${ex.toFixed(1)},${ey.toFixed(1)}`,
+      fill: 'none', stroke: `var(--${{Cool: 'accent', Mild: 'ok', Warm: 'warn', Hot: 'bad'}[tempWord(t)]})`, 'stroke-width': 16}));
+    const [nx, ny] = pt(t / 100, r - 24);
+    svg.appendChild(svgEl('line', {x1: cx, y1: cy, x2: nx.toFixed(1), y2: ny.toFixed(1), stroke: 'var(--fg)', 'stroke-width': 3, 'stroke-linecap': 'round'}));
+    svg.appendChild(svgEl('circle', {cx, cy, r: 6, fill: 'var(--fg)'}));
+    for (const [f, lab] of [[0, '0'], [0.6, '60'], [1, '100']]) {
+      const [lx, ly] = f === 0 ? [cx - r, cy + 16] : f === 1 ? [cx + r, cy + 16] : pt(f, r + 14);
+      const tx = svgEl('text', {x: lx.toFixed(1), y: (f === 0.6 ? ly + 4 : ly).toFixed(1), 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)'});
+      tx.textContent = lab;
+      svg.appendChild(tx);
+    }
+    return svg;
+  }
+
+  function tempLine(hist) {
+    if (hist.length < 2) return null;
+    const W = 260, H = 44, pad = 4;
+    const svg = svgEl('svg', {class: 'tline', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img',
+      'aria-label': 'Temperature over the last ' + hist.length + ' months, from ' + Math.round(hist[0].t) + ' to ' + Math.round(hist[hist.length - 1].t)});
+    const x = (i) => pad + (i / (hist.length - 1)) * (W - 2 * pad);
+    const y = (t) => pad + (1 - t / 100) * (H - 2 * pad);
+    svg.appendChild(svgEl('rect', {x: pad, y: y(100), width: W - 2 * pad, height: y(60) - y(100), fill: 'var(--zwatch)'}));
+    svg.appendChild(svgEl('path', {d: hist.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(p.t).toFixed(1)).join(' '),
+      fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke'}));
+    const title = svgEl('title');
+    title.textContent = hist.map((p) => fmtDate(p.month) + ': ' + Math.round(p.t)).join('\n');
+    svg.appendChild(title);
+    return svg;
+  }
+
+  function tempBlock(side, gauges) {
+    const t = temperature(side, gauges, (g) => g.value);
+    if (t == null) return null;
+    const hist = tempHistory(side, gauges);
+    let trend = null;
+    if (hist.length >= 2) {
+      const prev = hist[hist.length - 2];
+      const d = t - prev.t;
+      const dir = Math.abs(d) < 3 ? 'steady' : d > 0 ? 'up' : 'down';
+      const text = dir === 'steady' ? '→ Steady vs ' + fmtDate(prev.month)
+        : (dir === 'up' ? '↑ Up ' : '↓ Down ') + Math.round(Math.abs(d)) + ' vs ' + fmtDate(prev.month);
+      trend = el('span', {cls: 'trend ' + (dir === 'steady' ? 'steady' : dir === 'up' ? 'worse' : 'better'), text});
+    }
+    return el('div', {cls: 'temp'}, [
+      dial(t),
+      el('div', {cls: 'tnum', text: String(Math.round(t))}),
+      el('div', {cls: 'tword ' + tempWord(t), text: tempWord(t)}),
+      trend,
+      tempLine(hist),
+      hist.length >= 2 ? el('p', {cls: 'tcap', text: 'Temperature, last ' + hist.length + ' months'}) : null,
+      el('p', {cls: 'tcap', text: 'How close the gauges are to their warning levels: 0 calm, 60 at watch, 100 at warning.'})
+    ]);
+  }
+
   const charts = [];
   function gaugeCard(g) {
     const dir = g.worse === 'lower' ? 'below' : 'above';
@@ -245,12 +362,13 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
       el('div', {cls: 'valrow'}, [el('div', {cls: 'num', text: fmt(g.value, g.unit)}), trendBadge(g)]),
       reading,
       el('p', {cls: 'muted', text: g.what + ' Watch ' + dir + ' ' + fmt(g.watch, g.unit) + ', warning ' + dir + ' ' + fmt(g.warn, g.unit) + '.'}),
-      hasHist ? chartBox : el('p', {cls: 'muted', text: 'No monthly history yet for this manual gauge.'}),
+      hasHist ? chartBox : el('p', {cls: 'muted', text: 'One reading so far; the chart fills in as monthly readings are added.'}),
       el('p', {cls: 'muted'}, [document.createTextNode('As of ' + fmtDate(g.as_of)), el('span', {cls: 'tag', text: g.auto ? 'Auto' : 'Manual'})])
     ]);
   }
 
-  function render(cfg, data) {
+  function render(cfg, data, manual) {
+    manual = manual || {};
     const gauges = cfg.gauges.map((g) => {
       const a = (g.fred || g.ons || g.boe) && data.series && data.series[g.id];
       const out = Object.assign({}, g, {auto: !!a});
@@ -258,8 +376,12 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
         Object.assign(out, {value: Number(a.value), raw: a.raw, as_of: a.as_of, history: a.history || [],
           prev: a.prev, prevLabel: a.prev_month ? fmtDate(a.prev_month) : null});
       } else {
-        Object.assign(out, {value: Number(g.value), history: g.history || [],
-          prev: g.prev ? g.prev.value : null, prevLabel: g.prev ? g.prev.as_of : null});
+        const mh = ((manual.series || {})[g.id] || []).slice().sort((p, q) => (p.month < q.month ? -1 : 1));
+        const cur = g.period || (mh.length ? mh[mh.length - 1].month : null);
+        const before = mh.filter((h) => cur && h.month < cur);
+        const p = g.prev || (before.length ? {value: before[before.length - 1].value, as_of: fmtDate(before[before.length - 1].month)} : null);
+        Object.assign(out, {value: Number(g.value), history: mh.length ? mh : (g.history || []),
+          prev: p ? p.value : null, prevLabel: p ? p.as_of : null});
       }
       out.status = statusOf(out);
       return out;
@@ -295,6 +417,7 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
       el('h2', {text: 'Overview'}), take,
       el('div', {cls: 'grid'}, sides.map((s) => el('div', {cls: 'card'}, [
         el('div', {cls: 'head'}, [el('h3', {text: s.title}), el('span', {cls: 'chip big ' + s.status, text: s.status})]),
+        tempBlock(s, gauges),
         ...s.groups.map((gr) => el('div', {cls: 'row'}, [
           el('div', {}, [el('h3', {text: gr.title}), el('p', {cls: 'muted', text: gr.blurb})]),
           el('span', {cls: 'chip ' + s.groupStatus[gr.id], text: s.groupStatus[gr.id]})
@@ -351,8 +474,9 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
     return r.json();
   }
 
-  Promise.all([get('data/gauges.json'), get('data/auto.json').catch(() => ({series: {}}))])
-    .then(([cfg, data]) => render(cfg, data))
+  Promise.all([get('data/gauges.json'), get('data/auto.json').catch(() => ({series: {}})),
+    get('data/manual_history.json').catch(() => ({series: {}}))])
+    .then(([cfg, data, manual]) => render(cfg, data, manual))
     .catch((e) => {
       const u = document.getElementById('updated');
       u.className = 'muted err';

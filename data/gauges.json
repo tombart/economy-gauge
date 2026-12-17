@@ -140,10 +140,7 @@
       "worse": "higher",
       "value": 15.5,
       "as_of": "Mid-Dec 2026",
-      "prev": {
-        "value": 15.78,
-        "as_of": "Oct 2026"
-      }
+      "period": "2026-12"
     },
     {
       "id": "soxtrend",
@@ -156,7 +153,8 @@
       "warn": -10,
       "worse": "lower",
       "value": -20.8,
-      "as_of": "Dec 16, 2026"
+      "as_of": "Dec 16, 2026",
+      "period": "2026-12"
     },
     {
       "id": "capex",
@@ -169,7 +167,8 @@
       "warn": 0,
       "worse": "lower",
       "value": 75,
-      "as_of": "2026 guidance, Oct 2026"
+      "as_of": "2026 guidance, Oct 2026",
+      "period": "2026-10"
     },
     {
       "id": "ukhy",
@@ -197,10 +196,7 @@
       "worse": "lower",
       "value": 50.5,
       "as_of": "Dec 2026, flash",
-      "prev": {
-        "value": 53.4,
-        "as_of": "Nov 2026"
-      }
+      "period": "2026-12"
     },
     {
       "id": "ukmort",
@@ -229,10 +225,7 @@
       "worse": "lower",
       "value": -0.2,
       "as_of": "Oct 2026",
-      "prev": {
-        "value": -0.2,
-        "as_of": "Sep 2026"
-      }
+      "period": "2026-10"
     },
     {
       "id": "ukvac",

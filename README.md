@@ -4,6 +4,7 @@ A free, self-updating dashboard: US recession risk, the AI trade and UK recessio
 
 - **Hosting:** GitHub Pages (free, public repository).
 - **Data:** 12 gauges, chosen by backtesting against past recessions. 7 refresh daily: 5 from FRED, UK vacancies from the ONS and UK mortgage approvals from the Bank of England. The other 5 are edited by hand, because their sources are paid surveys, news reports, or spreadsheets without a simple data feed. Each card is tagged Auto or Manual.
+- **Each Overview card shows** an economy temperature from 0 to 100: how close that area's gauges are, on average, to their warning levels (60 = at watch, 100 = at warning), with its last 12 months.
 - **Each gauge shows** its status, a one-year chart with the watch and warning zones shaded, and an arrow for the change on last month. Automatic gauges use a 3-month average, which in testing roughly halved how often a status flipped without delaying warnings.
 
 ## Set it up (about 20 minutes)
@@ -22,7 +23,7 @@ From then on it refreshes every day at 13:17 UTC, and redeploys whenever you com
 
 Open `data/gauges.json` on GitHub, click the pencil icon, change the `value` and `as_of` of a gauge, and commit. The site redeploys in about a minute.
 
-To keep its trend arrow working, move the old reading into `prev` first, for example `"prev": {"value": 53.4, "as_of": "Nov 2026"}`. To give a manual gauge a chart, add monthly readings as `"history": [{"month": "2026-01", "value": 53.9}, ...]`.
+Also set `period` to the month the reading covers, for example `"period": "2027-01"`. The next run records it in `data/manual_history.json`, which keeps every manual reading by month: that file drives the manual gauges' charts and trend arrows. You can also edit it directly to add or correct past readings.
 
 The watch and warning levels live in the same file, so you can tune them there too.
 

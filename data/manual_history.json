@@ -1,0 +1,116 @@
+{
+ "_about": "Monthly history of the manual gauges. The update script adds each gauge's current reading under its period every run, so this file fills in over time. Earlier entries were collected from published releases; PMI values are final readings except where noted, payrolls are the first published estimate of the change on a year earlier.",
+ "series": {
+  "ukpmi": [
+   {
+    "month": "2026-01",
+    "value": 53.9,
+    "note": "flash"
+   },
+   {
+    "month": "2026-02",
+    "value": 53.7
+   },
+   {
+    "month": "2026-03",
+    "value": 50.3
+   },
+   {
+    "month": "2026-04",
+    "value": 52.6
+   },
+   {
+    "month": "2026-05",
+    "value": 49.7
+   },
+   {
+    "month": "2026-06",
+    "value": 49.3
+   },
+   {
+    "month": "2026-07",
+    "value": 52.2
+   },
+   {
+    "month": "2026-08",
+    "value": 52.5
+   },
+   {
+    "month": "2026-09",
+    "value": 52.0
+   },
+   {
+    "month": "2026-10",
+    "value": 52.9
+   },
+   {
+    "month": "2026-11",
+    "value": 53.4
+   },
+   {
+    "month": "2026-12",
+    "value": 50.5,
+    "note": "flash"
+   }
+  ],
+  "ukpay": [
+   {
+    "month": "2026-01",
+    "value": -0.4
+   },
+   {
+    "month": "2026-02",
+    "value": -0.2
+   },
+   {
+    "month": "2026-06",
+    "value": -0.2
+   },
+   {
+    "month": "2026-07",
+    "value": -0.3
+   },
+   {
+    "month": "2026-08",
+    "value": -0.5
+   },
+   {
+    "month": "2026-09",
+    "value": -0.2
+   },
+   {
+    "month": "2026-10",
+    "value": -0.2
+   }
+  ],
+  "cwyield": [
+   {
+    "month": "2026-06",
+    "value": 9.7,
+    "note": "yield when the bonds were sold"
+   },
+   {
+    "month": "2026-10",
+    "value": 15.78
+   },
+   {
+    "month": "2026-12",
+    "value": 15.5,
+    "note": "midpoint of a reported 15-16% range"
+   }
+  ],
+  "soxtrend": [
+   {
+    "month": "2026-12",
+    "value": -20.8
+   }
+  ],
+  "capex": [
+   {
+    "month": "2026-10",
+    "value": 75,
+    "note": "2026 guidance given in October"
+   }
+  ]
+ }
+}
