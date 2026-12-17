@@ -1,0 +1,55 @@
+{
+ "updated": "2026-12-17T19:50:00Z",
+ "series": {
+  "ccc": {
+   "value": 13.74,
+   "as_of": "2026-12-14",
+   "history": []
+  },
+  "hy": {
+   "value": 3.85,
+   "as_of": "2026-12-14",
+   "history": []
+  },
+  "curve": {
+   "value": 17,
+   "as_of": "2026-12-15",
+   "history": []
+  },
+  "claims": {
+   "value": 191750,
+   "as_of": "2026-12-05",
+   "history": []
+  },
+  "sahm": {
+   "value": -0.03,
+   "as_of": "2026-11-01",
+   "history": []
+  },
+  "aiccc": {
+   "value": 13.74,
+   "as_of": "2026-12-14",
+   "history": []
+  },
+  "tenyear": {
+   "value": 4.84,
+   "as_of": "2026-12-15",
+   "history": []
+  },
+  "ukhy": {
+   "value": 3.66,
+   "as_of": "2026-12-14",
+   "history": []
+  },
+  "ukclaim": {
+   "value": 2.6,
+   "as_of": "2026-11",
+   "history": []
+  },
+  "ukvac": {
+   "value": 704,
+   "as_of": "2026-10",
+   "history": []
+  }
+ }
+}

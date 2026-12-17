@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market watch</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#fafaf8;--panel:#fff;--fg:#1d1d1b;--muted:#6b6b66;--line:#e4e3de;--ok:#2f7d4f;--warn:#a86a00;--bad:#b3261e;--accent:#3b6fb6;--r:10px}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--panel:#232321;--fg:#ececea;--muted:#a3a39c;--line:#3a3a37;--ok:#5bbf83;--warn:#e0a33a;--bad:#ef6b62;--accent:#7aa5e6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1{font:400 30px/1.2 Georgia,"Times New Roman",serif;margin:0 0 4px}
+h2{font-size:18px;font-weight:600;margin:28px 0 4px}
+h3{font-size:15px;font-weight:600;margin:0}
+.muted{color:var(--muted);font-size:13px;margin:0}
+.take{margin:8px 0 0;font-size:16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px}
+.tabs button,.go{font:inherit;font-size:14px;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 14px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--fg);background:var(--panel);border-color:var(--muted);font-weight:600}
+.go{font-size:13px;color:var(--fg);align-self:flex-start}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:10px}
+.wide{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.chip{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.chip.big{font-size:16px;padding:4px 16px}
+.OK{color:var(--ok)}.Watch{color:var(--warn)}.Warning{color:var(--bad)}
+.num{font:400 30px/1.1 Georgia,"Times New Roman",serif;font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-top:1px solid var(--line);padding-top:8px}
+.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:6px}
+svg.spark{width:100%;height:56px;display:block}
+.err{color:var(--bad)}
+details{margin-top:32px;color:var(--muted);font-size:13px}
+@media print{.tabs,.go{display:none}section[hidden]{display:block!important}section+section{break-before:page}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Market watch</h1>
+  <p class="muted" id="updated">Loading…</p>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <div id="sections"></div>
+  <details>
+    <summary>How the status is set</summary>
+    <p>Each gauge is compared with two levels: past the watch level it shows Watch, past the warning level it shows Warning, otherwise OK. A group takes the status of its worst gauge. The overall status follows the rule on each Overview card. The levels are rules of thumb from past cycles, not official lines. Gauges marked Auto refresh daily from FRED or the ONS; gauges marked Manual are edited by hand in data/gauges.json.</p>
+  </details>
+</main>
+<script>
+(function () {
+  const RANK = {OK: 0, Watch: 1, Warning: 2};
+
+  function el(tag, attrs, children) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'text') n.textContent = v;
+      else if (k === 'cls') n.className = v;
+      else n.setAttribute(k, v);
+    }
+    for (const c of children || []) if (c) n.appendChild(c);
+    return n;
+  }
+
+  function fmt(v, unit) {
+    v = Number(v);
+    if (!isFinite(v)) return '—';
+    const sign = (x) => (x > 0 ? '+' : '');
+    switch (unit) {
+      case 'pct': return v.toFixed(2) + '%';
+      case 'pct1': return v.toFixed(1) + '%';
+      case 'spct': return (v === 0 ? '0' : sign(v) + (+v.toFixed(1)).toString()) + '%';
+      case 'cents': return Math.round(v) + '¢';
+      case 'bp': return sign(v) + Math.round(v) + ' bp';
+      case 'count': return Math.round(v).toLocaleString('en-US');
+      case 'int': return String(Math.round(v));
+      case 'k': return Math.round(v).toLocaleString('en-US') + 'k';
+      case 'index': return v.toFixed(1);
+      default: return v.toFixed(2);
+    }
+  }
+
+  function fmtDate(s) {
+    if (/^\d{4}-\d{2}$/.test(s)) {
+      return new Date(s + '-01T00:00:00Z').toLocaleDateString('en-US', {month: 'short', year: 'numeric', timeZone: 'UTC'});
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const d = new Date(s + 'T00:00:00Z');
+    return d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
+  }
+
+  function statusOf(g) {
+    const past = (lvl) => (g.worse === 'higher' ? g.value >= lvl : g.value <= lvl);
+    if (!isFinite(g.value)) return 'OK';
+    return past(g.warn) ? 'Warning' : past(g.watch) ? 'Watch' : 'OK';
+  }
+
+  function sideStatus(side, groupStatus) {
+    const atWarning = side.groups.filter((gr) => groupStatus[gr.id] === 'Warning').map((gr) => gr.id);
+    if (atWarning.length >= 2 || atWarning.includes(side.decisive)) return 'Warning';
+    return side.groups.some((gr) => groupStatus[gr.id] !== 'OK') ? 'Watch' : 'OK';
+  }
+
+  function spark(history, unit) {
+    if (!history || history.length < 2) return null;
+    const vals = history.map((h) => Number(h.value));
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const pts = vals.map((v, i) => [i / (vals.length - 1) * 100, 28 - (v - lo) / (hi - lo) * 24]);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 32');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('class', 'spark');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Last ' + vals.length + ' months, from ' + fmt(vals[0], unit) + ' to ' + fmt(vals[vals.length - 1], unit));
+    const line = document.createElementNS(ns, 'polyline');
+    line.setAttribute('points', pts.map((p) => p.join(',')).join(' '));
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', 'var(--accent)');
+    line.setAttribute('stroke-width', '1.5');
+    line.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.appendChild(line);
+    const t = document.createElementNS(ns, 'title');
+    t.textContent = history.map((h) => h.month + ': ' + fmt(h.value, unit)).join('\n');
+    svg.appendChild(t);
+    return svg;
+  }
+
+  function gaugeCard(g) {
+    const dir = g.worse === 'lower' ? 'below' : 'above';
+    return el('div', {cls: 'card', id: 'card-' + g.id}, [
+      el('div', {cls: 'head'}, [el('h3', {text: g.name}), el('span', {cls: 'chip ' + g.status, text: g.status})]),
+      el('div', {cls: 'num', text: fmt(g.value, g.unit)}),
+      el('p', {cls: 'muted', text: g.what + ' Watch ' + dir + ' ' + fmt(g.watch, g.unit) + ', warning ' + dir + ' ' + fmt(g.warn, g.unit) + '.'}),
+      spark(g.history, g.unit),
+      el('p', {cls: 'muted'}, [document.createTextNode('As of ' + fmtDate(g.as_of)), el('span', {cls: 'tag', text: g.auto ? 'Auto' : 'Manual'})])
+    ]);
+  }
+
+  function render(cfg, fred) {
+    const gauges = cfg.gauges.map((g) => {
+      const auto = (g.fred || g.ons) && fred.series && fred.series[g.id];
+      const src = auto || g;
+      const out = Object.assign({}, g, {value: Number(src.value), as_of: src.as_of || '', history: auto ? auto.history : [], auto: !!auto});
+      out.status = statusOf(out);
+      return out;
+    });
+
+    const sides = cfg.sides.map((side) => {
+      const groupStatus = {};
+      for (const gr of side.groups) {
+        groupStatus[gr.id] = gauges.filter((g) => g.side === side.id && g.group === gr.id)
+          .reduce((worst, g) => (RANK[g.status] > RANK[worst] ? g.status : worst), 'OK');
+      }
+      return Object.assign({}, side, {groupStatus, status: sideStatus(side, groupStatus)});
+    });
+
+    document.getElementById('updated').textContent = fred.updated
+      ? 'Automatic data refreshed ' + new Date(fred.updated).toLocaleString('en-US', {dateStyle: 'medium', timeStyle: 'short'})
+      : 'Automatic data not refreshed yet.';
+
+    const tabs = [{id: 'overview', label: 'Overview'}].concat(sides.map((s) => ({id: s.id, label: s.tab})));
+    const nav = document.getElementById('tabs');
+    const wrap = document.getElementById('sections');
+    nav.replaceChildren();
+    wrap.replaceChildren();
+
+    // Overview
+    const take = el('p', {cls: 'take'});
+    sides.forEach((s, i) => {
+      take.appendChild(document.createTextNode((i ? ' ' : '') + s.title + ': '));
+      take.appendChild(el('b', {cls: s.status, text: s.status}));
+      take.appendChild(document.createTextNode('.'));
+    });
+    const overview = el('section', {id: 'overview'}, [
+      el('h2', {text: 'Overview'}), take,
+      el('div', {cls: 'grid wide'}, sides.map((s) => el('div', {cls: 'card'}, [
+        el('div', {cls: 'head'}, [el('h3', {text: s.title}), el('span', {cls: 'chip big ' + s.status, text: s.status})]),
+        ...s.groups.map((gr) => el('div', {cls: 'row'}, [
+          el('div', {}, [el('h3', {text: gr.title}), el('p', {cls: 'muted', text: gr.blurb})]),
+          el('span', {cls: 'chip ' + s.groupStatus[gr.id], text: s.groupStatus[gr.id]})
+        ])),
+        el('p', {cls: 'muted', text: s.rule}),
+        el('button', {cls: 'go', type: 'button', 'data-tab': s.id, text: 'See the gauges'})
+      ])))
+    ]);
+    wrap.appendChild(overview);
+
+    // One section per side
+    for (const s of sides) {
+      const mine = gauges.filter((g) => g.side === s.id);
+      const warn = mine.filter((g) => g.status === 'Warning').length;
+      const watch = mine.filter((g) => g.status === 'Watch').length;
+      const sec = el('section', {id: s.id, hidden: ''}, [
+        el('h2', {text: s.tab}),
+        el('p', {cls: 'take', text: 'Gauges past their warning level: ' + warn + ' of ' + mine.length + '. On watch: ' + watch + '.'})
+      ]);
+      for (const gr of s.groups) {
+        sec.appendChild(el('h2', {text: gr.title}));
+        sec.appendChild(el('p', {cls: 'muted', text: gr.blurb}));
+        sec.appendChild(el('div', {cls: 'grid'}, mine.filter((g) => g.group === gr.id).map(gaugeCard)));
+      }
+      wrap.appendChild(sec);
+    }
+
+    for (const t of tabs) {
+      nav.appendChild(el('button', {type: 'button', role: 'tab', 'data-tab': t.id, 'aria-selected': 'false', text: t.label}));
+    }
+    const show = (id) => {
+      if (!document.getElementById(id)) id = 'overview';
+      wrap.querySelectorAll('section').forEach((s) => { s.hidden = s.id !== id; });
+      nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
+    };
+    document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+      history.replaceState(null, '', '#' + b.dataset.tab);
+      show(b.dataset.tab);
+      window.scrollTo({top: 0});
+    }));
+    show(decodeURIComponent(location.hash.slice(1)) || 'overview');
+    window.addEventListener('hashchange', () => show(decodeURIComponent(location.hash.slice(1)) || 'overview'));
+  }
+
+  async function get(path) {
+    const r = await fetch(path, {cache: 'no-store'});
+    if (!r.ok) throw new Error(path + ': HTTP ' + r.status);
+    return r.json();
+  }
+
+  Promise.all([get('data/gauges.json'), get('data/auto.json').catch(() => ({series: {}}))])
+    .then(([cfg, fred]) => render(cfg, fred))
+    .catch((e) => {
+      const u = document.getElementById('updated');
+      u.className = 'muted err';
+      u.textContent = 'Could not load the data (' + e.message + '). If you opened this file directly, serve the folder instead: python -m http.server';
+    });
+})();
+</script>
+</body>
+</html>
