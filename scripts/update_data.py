@@ -29,7 +29,8 @@ def get_json(url):
 
 
 def fetch_fred(series_id, key):
-    start = (datetime.date.today() - datetime.timedelta(days=400)).isoformat()
+    # Two years, so a 52-week window is available for each of the last 12 months.
+    start = (datetime.date.today() - datetime.timedelta(days=800)).isoformat()
     query = urllib.parse.urlencode({
         "series_id": series_id, "api_key": key,
         "file_type": "json", "observation_start": start,
@@ -64,12 +65,26 @@ def year_on_year(obs):
     return out
 
 
+def above_52w_low(obs):
+    """Percent above the lowest value of the past 52 weeks, for weekly data."""
+    days = [(datetime.date.fromisoformat(d), v) for d, v in obs]
+    out = []
+    for i, (d, v) in enumerate(days):
+        if (d - days[0][0]).days < 364:
+            continue  # not a full year of history yet
+        low = min(x for dd, x in days[: i + 1] if (d - dd).days < 364)
+        out.append((d.isoformat(), round((v / low - 1) * 100, 1)))
+    return out
+
+
 def summarize(obs):
     month_end = {}
     for d, v in obs:
         month_end[d[:7]] = v  # each month keeps its last value
     history = [{"month": m, "value": v} for m, v in sorted(month_end.items())][-12:]
     last_date, last_value = obs[-1]
+    if len(last_date) == 10 and all(d.endswith("-01") for d, _ in obs[-6:]):
+        last_date = last_date[:7]  # monthly series: show the month, not the 1st
     return {"value": last_value, "as_of": last_date, "history": history}
 
 
@@ -101,6 +116,8 @@ def main():
             obs = [(d, round(v * scale, 4)) for d, v in obs]
             if g.get("transform") == "yoy":
                 obs = year_on_year(obs)
+            elif g.get("transform") == "above_52w_low":
+                obs = above_52w_low(obs)
             if not obs:
                 raise ValueError("no observations returned")
             series[g["id"]] = summarize(obs)

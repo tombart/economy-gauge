@@ -43,8 +43,9 @@ details{margin-top:32px;color:var(--muted);font-size:13px}
   <nav class="tabs" role="tablist" id="tabs"></nav>
   <div id="sections"></div>
   <details>
-    <summary>How the status is set</summary>
+    <summary>How the status is set, and why these gauges</summary>
     <p>Each gauge is compared with two levels: past the watch level it shows Watch, past the warning level it shows Warning, otherwise OK. A group takes the status of its worst gauge. The overall status follows the rule on each Overview card. The levels are rules of thumb from past cycles, not official lines. Gauges marked Auto refresh daily from FRED or the ONS; gauges marked Manual are edited by hand in data/gauges.json.</p>
+    <p>The gauges were chosen by testing candidates against every US recession since 1970 and every UK recession since 1980. The 10-year minus 3-month yield curve warned 9–17 months ahead of each of the last four US recessions, with one false alarm (2022). Jobless claims are measured as a rise from their 12-month low, because a fixed level would have missed every recession since 1970. The labor gauges mostly confirm a recession after it starts. History offers only a handful of recessions, so treat this as a sensible set, not a proven model.</p>
   </details>
 </main>
 <script>

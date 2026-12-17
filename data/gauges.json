@@ -10,17 +10,17 @@
         {
           "id": "credit",
           "title": "Credit",
-          "blurb": "CCC and high-yield spreads. Earliest, noisiest."
+          "blurb": "High-yield spread. Earliest, noisiest."
         },
         {
           "id": "forward",
           "title": "Forward-looking",
-          "blurb": "Yield curve and ISM new orders. Early, slow to pay off."
+          "blurb": "Yield curve, 10-year minus 3-month. Warned 9\u201317 months before each of the last four recessions."
         },
         {
           "id": "labor",
           "title": "Labor",
-          "blurb": "Jobless claims and the Sahm rule. Latest, most reliable."
+          "blurb": "Jobless claims and the Sahm rule. Latest, most reliable: confirms a downturn."
         }
       ]
     },
@@ -34,17 +34,17 @@
         {
           "id": "financing",
           "title": "Financing stress",
-          "blurb": "Neocloud debt, credit spreads, loan prices, Treasury yield. Tends to move first."
+          "blurb": "CoreWeave bond yield. Tends to move first."
         },
         {
           "id": "price",
           "title": "Price and trend",
-          "blurb": "Chip index and the Nvidia and CoreWeave drawdowns. Confirms."
+          "blurb": "Chip index against its 200-day average. In 2000, prices broke before spending did."
         },
         {
           "id": "fundamentals",
           "title": "Fundamentals",
-          "blurb": "Nvidia revenue, big-four capex, OpenAI revenue. Slow, decisive."
+          "blurb": "Big-four capex growth. Slow, decisive: confirms late."
         }
       ]
     },
@@ -58,40 +58,28 @@
         {
           "id": "credit",
           "title": "Credit",
-          "blurb": "Euro high-yield spread and company insolvencies. Earliest, noisiest."
+          "blurb": "Euro high-yield spread. Earliest, noisiest."
         },
         {
           "id": "forward",
           "title": "Forward-looking",
-          "blurb": "Gilt curve, PMI, consumer confidence, mortgage approvals."
+          "blurb": "PMI and mortgage approvals."
         },
         {
           "id": "labor",
           "title": "Labor",
-          "blurb": "Payrolls, claimant count, vacancies. Monthly; the most reliable group."
+          "blurb": "Payrolls and vacancies. Most reliable, but monthly."
         }
       ]
     }
   ],
   "gauges": [
     {
-      "id": "ccc",
-      "side": "recession",
-      "group": "credit",
-      "name": "CCC credit spread",
-      "what": "Extra yield on the weakest company debt.",
-      "unit": "pct",
-      "watch": 10,
-      "warn": 15,
-      "worse": "higher",
-      "fred": "BAMLH0A3HYC"
-    },
-    {
       "id": "hy",
       "side": "recession",
       "group": "credit",
       "name": "High-yield credit spread",
-      "what": "Extra yield on all junk-rated debt.",
+      "what": "Extra yield on all junk-rated company debt.",
       "unit": "pct",
       "watch": 5,
       "warn": 8,
@@ -99,49 +87,41 @@
       "fred": "BAMLH0A0HYM2"
     },
     {
-      "id": "curve",
+      "id": "curve3m",
       "side": "recession",
       "group": "forward",
-      "name": "Yield curve",
-      "what": "10-year Treasury yield minus 2-year.",
+      "name": "Yield curve, 10-year minus 3-month",
+      "what": "10-year Treasury yield minus 3-month; the best early gauge in our backtest.",
       "unit": "bp",
       "watch": 25,
       "warn": 0,
       "worse": "lower",
-      "fred": "T10Y2Y",
-      "scale": 100
+      "fred": "T10Y3M",
+      "scale": 100,
+      "value": 51,
+      "as_of": "2026-12-16"
     },
     {
-      "id": "ism",
-      "side": "recession",
-      "group": "forward",
-      "name": "ISM new orders",
-      "what": "Factory orders survey; above 50 means growth.",
-      "unit": "index",
-      "watch": 50,
-      "warn": 45,
-      "worse": "lower",
-      "value": 56.9,
-      "as_of": "Nov 2026"
-    },
-    {
-      "id": "claims",
+      "id": "claimsrise",
       "side": "recession",
       "group": "labor",
-      "name": "Initial jobless claims",
-      "what": "New unemployment filings, 4-week average.",
-      "unit": "count",
-      "watch": 215000,
-      "warn": 240000,
+      "name": "Jobless claims, rise from 12-month low",
+      "what": "4-week average of new unemployment filings, against its lowest point in the past year.",
+      "unit": "spct",
+      "watch": 10,
+      "warn": 20,
       "worse": "higher",
-      "fred": "IC4WSA"
+      "fred": "IC4WSA",
+      "transform": "above_52w_low",
+      "value": 0.0,
+      "as_of": "2026-12-12"
     },
     {
       "id": "sahm",
       "side": "recession",
       "group": "labor",
       "name": "Sahm rule",
-      "what": "Rise in unemployment from its 12-month low.",
+      "what": "Rise in unemployment from its 12-month low. Confirms a recession rather than predicting one.",
       "unit": "pts",
       "watch": 0.3,
       "warn": 0.5,
@@ -162,43 +142,6 @@
       "as_of": "Mid-Dec 2026"
     },
     {
-      "id": "aiccc",
-      "side": "ai",
-      "group": "financing",
-      "name": "CCC credit spread",
-      "what": "Extra yield on the weakest company debt across all industries.",
-      "unit": "pct",
-      "watch": 10,
-      "warn": 15,
-      "worse": "higher",
-      "fred": "BAMLH0A3HYC"
-    },
-    {
-      "id": "loans",
-      "side": "ai",
-      "group": "financing",
-      "name": "Weakest datacenter loan price",
-      "what": "Cents on the dollar for the most discounted datacenter loan banks have sold.",
-      "unit": "cents",
-      "watch": 90,
-      "warn": 75,
-      "worse": "lower",
-      "value": 85,
-      "as_of": "Early Dec 2026"
-    },
-    {
-      "id": "tenyear",
-      "side": "ai",
-      "group": "financing",
-      "name": "10-year Treasury yield",
-      "what": "The base borrowing cost for the whole buildout.",
-      "unit": "pct",
-      "watch": 4.5,
-      "warn": 5,
-      "worse": "higher",
-      "fred": "DGS10"
-    },
-    {
       "id": "soxtrend",
       "side": "ai",
       "group": "price",
@@ -212,58 +155,6 @@
       "as_of": "Dec 16, 2026"
     },
     {
-      "id": "soxdd",
-      "side": "ai",
-      "group": "price",
-      "name": "Chip index from 52-week high",
-      "what": "How far the Philadelphia Semiconductor Index sits below its peak.",
-      "unit": "spct",
-      "watch": -10,
-      "warn": -20,
-      "worse": "lower",
-      "value": -36.1,
-      "as_of": "Dec 16, 2026"
-    },
-    {
-      "id": "nvdadd",
-      "side": "ai",
-      "group": "price",
-      "name": "Nvidia from 12-month high",
-      "what": "The bellwether that sells the chips.",
-      "unit": "spct",
-      "watch": -10,
-      "warn": -20,
-      "worse": "lower",
-      "value": -47,
-      "as_of": "Dec 10, 2026"
-    },
-    {
-      "id": "crwvdd",
-      "side": "ai",
-      "group": "price",
-      "name": "CoreWeave from 12-month high",
-      "what": "The leveraged builder that buys the chips.",
-      "unit": "spct",
-      "watch": -10,
-      "warn": -20,
-      "worse": "lower",
-      "value": -68,
-      "as_of": "Dec 10, 2026"
-    },
-    {
-      "id": "nvdadc",
-      "side": "ai",
-      "group": "fundamentals",
-      "name": "Nvidia data-center revenue growth",
-      "what": "Year-over-year growth in what customers spend on AI chips.",
-      "unit": "spct",
-      "watch": 50,
-      "warn": 20,
-      "worse": "lower",
-      "value": 110,
-      "as_of": "Quarter ended Oct 25, 2026"
-    },
-    {
       "id": "capex",
       "side": "ai",
       "group": "fundamentals",
@@ -275,19 +166,6 @@
       "worse": "lower",
       "value": 75,
       "as_of": "2026 guidance, Oct 2026"
-    },
-    {
-      "id": "openai",
-      "side": "ai",
-      "group": "fundamentals",
-      "name": "OpenAI revenue vs internal target",
-      "what": "Approximate shortfall, as reported in the press.",
-      "unit": "spct",
-      "watch": -10,
-      "warn": -25,
-      "worse": "lower",
-      "value": -20,
-      "as_of": "Reported Dec 4, 2026"
     },
     {
       "id": "ukhy",
@@ -304,32 +182,6 @@
       "as_of": "Dec 14, 2026"
     },
     {
-      "id": "ukinsolv",
-      "side": "uk",
-      "group": "credit",
-      "name": "Company insolvencies vs a year earlier",
-      "what": "Change in the number of companies that went insolvent.",
-      "unit": "spct",
-      "watch": 10,
-      "warn": 25,
-      "worse": "higher",
-      "value": -14.8,
-      "as_of": "Oct 2026, England and Wales"
-    },
-    {
-      "id": "ukcurve",
-      "side": "uk",
-      "group": "forward",
-      "name": "Gilt yield curve",
-      "what": "10-year gilt yield minus 2-year.",
-      "unit": "bp",
-      "watch": 25,
-      "warn": 0,
-      "worse": "lower",
-      "value": 38,
-      "as_of": "Dec 17, 2026"
-    },
-    {
       "id": "ukpmi",
       "side": "uk",
       "group": "forward",
@@ -341,19 +193,6 @@
       "worse": "lower",
       "value": 50.5,
       "as_of": "Dec 2026, flash"
-    },
-    {
-      "id": "ukgfk",
-      "side": "uk",
-      "group": "forward",
-      "name": "GfK consumer confidence",
-      "what": "How households feel about their finances and the economy.",
-      "unit": "int",
-      "watch": -20,
-      "warn": -30,
-      "worse": "lower",
-      "value": -22,
-      "as_of": "Nov 2026"
     },
     {
       "id": "ukmort",
@@ -380,21 +219,6 @@
       "worse": "lower",
       "value": -0.2,
       "as_of": "Oct 2026"
-    },
-    {
-      "id": "ukclaim",
-      "side": "uk",
-      "group": "labor",
-      "name": "Claimant count vs a year earlier",
-      "what": "People claiming unemployment-related benefits.",
-      "unit": "spct",
-      "watch": 5,
-      "warn": 15,
-      "worse": "higher",
-      "ons": "employmentandlabourmarket/peoplenotinwork/outofworkbenefits/timeseries/bcjd/unem",
-      "transform": "yoy",
-      "value": 2.6,
-      "as_of": "Nov 2026"
     },
     {
       "id": "ukvac",
